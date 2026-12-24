@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>Đồ Chơi Nổi Loạn: clip giới thiệu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Coiny&family=Paytone+One&display=block">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<style>
+:root { --ink:#2b2350; --sun:#ffd33d; --tomato:#ff5a43; --leaf:#45c46b; --sky:#58c4f5; }
+* { box-sizing:border-box; margin:0; } body { width:1920px; height:1080px; overflow:hidden; position:relative; background:var(--sky); color:var(--ink); }
+body > * { position:absolute; } #rays { left:-640px; top:-1060px; width:3200px; height:3200px; border-radius:50%; background:repeating-conic-gradient(rgb(255 255 255 / .17) 0 10deg, transparent 10deg 20deg); }
+#game { inset:0; width:1920px; height:1080px; } #full { inset:0; } #win { overflow:hidden; background:var(--ink); transform-origin:0 0; } #win.box { border:12px solid #fff; border-radius:40px; box-shadow:0 14px 0 rgb(43 35 80 / .85); } #win canvas { display:block; width:100%; height:100%; }
+#rec { position:absolute; left:26px; top:20px; padding:4px 18px 4px 46px; border-radius:30px; background:rgb(43 35 80 / .78); color:#fff; font:800 30px/1.3 "Baloo 2"; } #rec::before { content:""; position:absolute; left:18px; top:14px; width:19px; height:19px; border-radius:50%; background:#ff3b30; }
+#ok { position:absolute; right:26px; top:20px; padding:4px 22px; border-radius:30px; background:var(--leaf); color:#fff; font:800 34px/1.3 "Baloo 2"; }
+.t { white-space:nowrap; font-family:"Paytone One"; line-height:1.12; color:#fff; -webkit-text-stroke:.17em var(--ink); paint-order:stroke fill; text-shadow:0 .075em 0 var(--ink); will-change:transform; transform-origin:0 0; } .t span { display:inline-block; will-change:transform; }
+.t.pill { font-family:"Baloo 2"; font-weight:800; color:var(--ink); -webkit-text-stroke:0; text-shadow:none; background:#fff; border-radius:99px; padding:.12em .7em .06em; box-shadow:0 .16em 0 var(--ink); }
+.t.logo { font-family:"Coiny"; line-height:.86; letter-spacing:-.01em; text-align:center; -webkit-text-stroke:.16em #fff; text-shadow:0 .1em 0 var(--ink), 0 .13em 0 var(--ink); }
+.t.emo { font-family:"Apple Color Emoji"; -webkit-text-stroke:0; text-shadow:none; }
+#wipe { inset:0; pointer-events:none; } #flash { inset:0; background:#fff; }
+</style>
+<div id="rays"></div><img id="game" alt=""><canvas id="full" width="1920" height="1080"></canvas><div id="win"><canvas id="cam"></canvas><div id="rec">CAMERA</div><div id="ok">100% CHUẨN</div></div><div id="words"></div><svg id="wipe" viewBox="0 0 1920 1080"><polygon id="w1"/><polygon id="w2"/><polygon id="w3"/></svg><div id="flash"></div>
+<script type="module" src="film.js"></script>
+</html>

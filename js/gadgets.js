@@ -1,0 +1,104 @@
+// Three toys steered by the hands themselves: an arcade claw that follows the open palm, a wind-up key that turns with the wrist, and a camera framed by the fingers.
+// The hand is the lever for as long as it holds on; letting go is what makes it happen. g: what the game lends (see the call in game.js).
+import * as THREE from 'three';
+import { tube, turned, toy, RED, YEL, INK } from './sculpt.js';
+import { merge, ball, cy, ringG, rb } from './foes.js';
+import { FIGHT_Z } from './rooms.js';
+import { TRICKS } from './rpg.js';
+import { $ } from './ui.js';
+import { Reach } from './signs.js';
+const V = THREE.Vector3, { damp, clamp, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
+const STEEL = '#dde4ee', GOLD = '#ffc21f', FULL = Math.PI * 3; // one and a half turns wind the key up
+export const HANG = 4.5, AIM = 7, BITES = 3; // seconds a toy hangs, seconds to aim, squeezes on a boss
+
+const hubGeo = () => merge([turned([[0, -0.12], [0.25, -0.12], [0.36, 0], [0.33, 0.22], [0.12, 0.36], [0.12, 0.5], [0, 0.5]], RED, { f: 0.05 }), cy(0.375, 0.375, 0.075, YEL, { t: [0, 0.03, 0] }), cy(0.15, 0.15, 0.05, STEEL, { t: [0, 0.42, 0] }), cy(0.04, 0.04, 9, INK, { t: [0, 4.98, 0] }), ...[0, 1, 2, 3, 4, 5].map((i) => ball(0.032, '#ffffff', { t: [Math.sin(i * 1.047) * 0.35, 0.13, Math.cos(i * 1.047) * 0.35] }))]);
+const prongGeo = () => merge([ball(0.085, YEL), tube([[0, 0, 0], [0.17, -0.03, 0], [0.31, -0.3, 0], [0.3, -0.62, 0], [0.12, -0.86, 0]], [0.055, 0.06, 0.06, 0.05, 0.035], STEEL), ball(0.06, STEEL, { t: [0.31, -0.32, 0] }), ball(0.07, RED, { t: [0.11, -0.87, 0] })]);
+export const stickGeo = () => merge([cy(0.026, 0.026, 0.5, STEEL, { t: [0, -0.06, 0] }), ball(0.085, RED, { t: [0, 0.2, 0] }), rb(0.34, 0.13, 0.3, '#7a4fe0', { t: [0, -0.33, 0] }, 0.05), cy(0.09, 0.11, 0.05, INK, { t: [0, -0.255, 0] }), cy(0.035, 0.035, 0.04, YEL, { t: [0.11, -0.25, 0.08] }), cy(0.035, 0.035, 0.04, '#2fbf5b', { t: [0.11, -0.25, -0.03] })]);
+export const forkGeo = () => merge([tube([[-0.19, 0.36, 0], [-0.17, 0.2, 0], [-0.07, 0.07, 0], [0, 0.02, 0], [0.07, 0.07, 0], [0.17, 0.2, 0], [0.19, 0.36, 0]], 0.036, '#d98a3d'), cy(0.036, 0.044, 0.42, '#d98a3d', { t: [0, -0.17, 0] }), ...[-0.02, -0.1, -0.18, -0.26].map((y) => cy(0.046, 0.046, 0.045, RED, { t: [0, y, 0] })), ...[-1, 1].map((s) => cy(0.044, 0.044, 0.05, YEL, { t: [s * 0.187, 0.32, 0] }))]); // a slingshot
+export const keyGeo = () => merge([ringG(0.29, 0.095, GOLD, { t: [0.33, 0, 0], s: [1, 1.12, 1] }), ringG(0.29, 0.095, GOLD, { t: [-0.33, 0, 0], s: [1, 1.12, 1] }), rb(0.3, 0.2, 0.17, GOLD, {}, 0.06), cy(0.085, 0.085, 0.9, GOLD, { r: [Math.PI / 2, 0, 0], t: [0, 0, -0.45] }), cy(0.17, 0.17, 0.08, '#e89a10', { r: [Math.PI / 2, 0, 0], t: [0, 0, -0.2] })]);
+
+export function Gadgets(g) {
+  const { G, fx, lens, sound, scene, cam } = g, reach = new Reach(), A = new V(), B = new V(), box = new THREE.Box3(), falls = [], spins = []; let built = null, tick = 0, snapT = 0, film = 0, pend = 0;
+  const build = () => { // made the first time one is used
+    const m = toy({ gloss: 0.22 }), claw = new THREE.Group(), hub = new THREE.Mesh(hubGeo(), m), pg = prongGeo(), prongs = [0, 1, 2].map((i) => { const arm = new THREE.Group(), q = new THREE.Mesh(pg, m); arm.rotation.y = i * 2.0944 + 0.52; q.position.set(0.26, -0.04, 0); arm.add(q); claw.add(arm); return q; }); claw.add(hub);
+    const key = new THREE.Group(), grip = new THREE.Mesh(keyGeo(), m), flat = (r0, r1, c, o, order) => { const q = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72, 1, Math.PI / 2, -Math.PI * 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); q.renderOrder = order; return q; }, back = flat(0.72, 1.04, '#2b2350', 0.75, 11), arc = flat(0.78, 0.98, '#ffd33d', 1, 12); key.add(grip, back, arc);
+    const spot = flat(0.6, 0.78, '#ffd33d', 0.95, 3); spot.rotation.x = -Math.PI / 2; spot.material.depthTest = true; for (const q of [hub, ...prongs, grip]) { q.castShadow = true; q.frustumCulled = false; } for (const q of [claw, key, spot]) { q.visible = false; scene.add(q); }
+    return (built = { claw, prongs, key, grip, arc, spot });
+  };
+  const P = () => G.P, d = () => g.d(), target = () => (G.gym ? [G.gym.dummy] : g.alive().filter((f) => f.st !== 'in')), wide = (f) => { box.setFromObject(f.toy.root); box.getSize(A); return (f.span = { h: Math.max(0.6, box.max.y - f.p.y), w: clamp(Math.max(A.x, A.z), 0.7, f.boss ? 4 : 1.6) }); };
+  const near = (x) => target().reduce((m, f) => (!m || Math.abs(f.p.x - x) < Math.abs(m.p.x - x) ? f : m), null);
+  const ready = (k) => { if (G.gym) return G.gym.now?.reach === k; return G.scr === 'run' && G.run?.ph === 'fight' && P()?.hp > 0 && !G.ult && !G.ink && !G.held && !spins.length && (G.cd[k] ?? 0) <= 0 && P().mana >= g.cost(TRICKS[k]) && target().length > 0; };
+  const pay = (k) => { if (G.gym) return; P().mana -= g.cost(TRICKS[k]); G.cd[k] = TRICKS[k].wait; }, power = (k) => (G.gym ? 0 : (d().atk * 1.3 + d().spell * 1.1) * g.bonus(k) * (P().buff > 0 ? 1.5 : 1)), done = (k, q, tip) => { if (G.gym) G.gym.mark(q, tip); else { g.practice(k, q); g.fury(6 + 8 * q); } }, hit = (f, n, o) => { if (!G.gym) g.harm(f, n, o); };
+
+  /* ---------- the claw ---------- */
+  const C = { st: null, t: 0, x: 0, y: 7, z: 0, v: 0, open: 1, f: null, bites: 0, s: 1, w: 0 };
+  function clawOn() { Object.assign(C, { st: 'aim', t: 0, x: 0, y: 7, z: target()[0]?.p.z ?? FIGHT_Z - 4, v: 0, open: 1, f: null, bites: 0, s: 1, w: 0 }); for (const f of target()) wide(f); sound.play('ratchet', 0.45, 1.5); sound.toy('click'); g.slowmo(0.4, 0.45); g.shout('CẦN CẨU!', '', 'combo', 0.9); }
+  function shut() { const f = C.f; if (C.st !== 'aim') return; C.t = 0; C.st = 'drop'; if (!f || Math.abs(C.x - f.p.x) > (f.boss ? 2.4 : 1.6)) C.f = null; else if (!C.bites) pay('claw'); sound.tone('square', 260, 90, 0.22, 0.06); }
+  function bite() { // the prongs meet
+    const f = C.f; C.t = 0; if (!f || f.st === 'dead') { C.st = 'miss'; sound.toy('click'); return g.say('HỤT!', A.set(C.x, C.y - 0.6, C.z), 'soft'); }
+    const v = f.heart(new V()); sound.play('clang', 0.7, 1.5); g.freeze(0.05); g.jolt(0.35); f.squash = 1;
+    if (f.F.love) { C.st = 'bite'; C.bites++; g.say('XOA ĐẦU!', v, 'good', -130); fx.hearts(v.setY(v.y + 0.8), 12, 1.3); sound.jingle([72, 76, 79], 0.06, 0.15); g.poise(f, 20); return hit(f, power('claw') * 0.7, { cls: 'big' }); }
+    if (f.boss) { C.st = 'bite'; C.bites++; g.say('KẸP!', v, 'word', -130); fx.star(v, '#ffd33d', 1.6, 0.3); sound.toy('squeak'); g.poise(f, 18); if (f.F.shield) f.open = 3; hit(f, power('claw') * 0.7, { cls: 'big', type: 'smash' }); if (f.st !== 'dead') f.stun(0.5); return; }
+    C.st = 'hold'; f.hung = true; f.stunT = Math.max(f.stunT, 0.3); f.act = null; g.say('GẮP ĐƯỢC!', v, 'good', -90); sound.toy('squeak'); g.voice(f.id); if (!G.gym) { G.foes.splice(G.foes.indexOf(f), 1); G.foes.unshift(f); hit(f, power('claw') * 0.25, { cls: 'soft' }); } // what hangs in the claw is what the sword hits
+  }
+  function let_() { // open hand: down it goes, and sideways if the hand was moving
+    const f = C.f; if (C.st === 'hold' && f) { f.hung = false; f.lift = f.p.y; f.lv0 = -2.5; if (f.st !== 'dead') falls.push({ f, h: f.p.y, v: clamp(C.v, -9, 9), t: 0 }); sound.play('swing', 0.7, 0.8); if (Math.abs(C.v) > 3) g.say('QUĂNG!', f.heart(new V()), 'word', -80); C.st = 'up'; C.t = 0; C.f = null; reach.reset(); } else if (C.st === 'bite' || C.st === 'miss') { if (C.bites >= BITES) { C.st = 'up'; reach.reset(); } else C.st = 'aim'; C.t = AIM - 3.5; }
+  }
+  function clawOff() { if (C.st === 'hold') return let_(); if (C.st) { C.st = 'up'; C.t = 0; } if (C.bites) done('claw', clamp(C.bites / BITES, 0.4, 1)); C.bites = 0; }
+  function clawTick(dt, rdt) {
+    if (!C.st) return; const { claw, prongs, spot } = built ?? build(), J = g.I(), s = g.lefty() ? -1 : 1, hx = g.byCam() ? G.x + (J.off.x + 0.5 * s) * 3.3 : G.x + (g.mouse.x / innerWidth - 0.5) * 8.4, hy = g.byCam() ? clamp((J.off.y + 0.25) / 1.3, 0, 1) : clamp(1.15 - g.mouse.y / innerHeight * 1.3, 0, 1); C.t += rdt; let y = C.y, f = C.f;
+    if (C.st === 'aim') { f = C.f = near(clamp(hx, -4.6, 4.6)); const gap = f ? Math.abs(hx - f.p.x) : 9, hold = f ? f.span ?? wide(f) : { h: 1.4, w: 1 }, x = f && gap < 1.5 ? lerp(hx, f.p.x, 0.65) : hx; C.s = damp(C.s, clamp(hold.w / 0.95, 0.85, 1.8), 8, rdt); const was = C.x; C.x = damp(C.x, clamp(x, -4.8, 4.8), 11, rdt); C.v = damp(C.v, (C.x - was) / Math.max(rdt, 1e-3), 10, rdt); C.z = damp(C.z, f?.p.z ?? C.z, 9, rdt); y = (f?.p.y ?? 0) + hold.h + 0.72 * C.s + Math.sin(C.t * 5) * 0.05; C.open = damp(C.open, 1, 10, rdt); if ((tick -= rdt) < 0 && Math.abs(C.v) > 0.6) { tick = 0.13; sound.tone('sawtooth', 120 + Math.abs(C.v) * 14, 118 + Math.abs(C.v) * 14, 0.12, 0.035); }
+      spot.position.set(C.x, 0.04, C.z); spot.scale.setScalar(C.s * (1 + 0.06 * Math.sin(C.t * 12))); spot.material.color.set(f && Math.abs(C.x - f.p.x) < 1 ? '#57e06a' : '#ffd33d'); C.y = damp(C.y, y, 9, rdt); if (C.t > AIM) { clawOff(); reach.reset(); } }
+    if (C.st === 'drop') { const to = f ? f.p.y + f.span.h * 0.86 + (f.F.love ? 0.7 : 0.34) * C.s : 1.3; C.y = damp(C.y, to, 26, rdt); if (f) C.x = damp(C.x, f.p.x, 24, rdt); C.open = C.t < 0.16 ? 1 : damp(C.open, 0, 30, rdt); if (C.t > 0.24) bite(); }
+    if (C.st === 'bite') { if (f.st === 'dead') return clawOff(); C.x = f.p.x + Math.sin(C.t * 46) * 0.1 * Math.max(0, 1 - C.t * 1.6); C.open = 0.12; if (f.F.love) { C.y = f.p.y + f.span.h * 0.86 + (0.7 + 0.16 * Math.abs(Math.sin(C.t * 8))) * C.s; C.open = 0.45; } if (C.t > 0.9 && (reach.shut === false || C.t > 1.9)) { if (reach.shut) { clawOff(); reach.reset(); } else let_(); } }
+    if (C.st === 'miss') { C.y = damp(C.y, 3, 5, rdt); C.open = 0; if (C.t > 0.7 && (!reach.shut || C.t > 1.6)) { C.st = 'aim'; C.t = Math.max(0, AIM - 4); } }
+    if (C.st === 'hold') { if (f.st === 'dead') { g.say('KẾT LIỄU TRÊN KHÔNG!', A.set(C.x, C.y - 0.8, C.z), 'good'); done('claw', 1); C.st = 'up'; C.t = 0; C.f = null; reach.reset(); } else { const was = C.x; C.x = damp(C.x, clamp(hx, -4.4, 4.4), 10, rdt); C.v = damp(C.v, (C.x - was) / Math.max(rdt, 1e-3), 9, rdt); C.w = damp(C.w, clamp(-C.v * 0.07, -0.7, 0.7), 7, rdt); const up = lerp(0.7, 2.1, hy) * Math.min(1, C.t * 3.5); f.p.set(C.x - C.w * 0.5, up, C.z); f.hx = f.p.x; f.hz = f.p.z; f.lift = up; f.lv0 = 0; f.stunT = Math.max(f.stunT, 0.25); f.toy.root.rotation.z = C.w + Math.sin(C.t * 9) * 0.09; C.y = up + f.span.h * 0.86 + 0.34 * C.s; C.open = 0.06; if (C.t > HANG) let_(); } }
+    if (C.st === 'up') { C.open = damp(C.open, 1, 12, rdt); if (C.t > 0.25) C.y += rdt * 9; if (C.y > 8) { C.st = null; claw.visible = spot.visible = false; return; } }
+    claw.visible = true; spot.visible = C.st === 'aim'; claw.position.set(C.x, C.y, C.z); claw.scale.setScalar(C.s); claw.rotation.z = C.w * 0.6; prongs.forEach((q) => { q.rotation.z = 0.08 + C.open * 0.62; });
+  }
+  function crash(q) { // it lands
+    const { f, h } = q, v = f.p.clone(), k = clamp(h / 2.1, 0.3, 1), n = power('claw') * (0.8 + 1.1 * k); g.quake(v, 1 + 0.8 * k, 2); sound.play('boom', 0.9, 1.15); g.jolt(0.5 + 0.4 * k); lens.shock(0, -0.3, 0.7); fx.star(v.clone().setY(0.5), '#ffd33d', 1.8, 0.35); f.squash = 1; f.solid = 4; if (f.F.trait === 'fly') f.down = 3.5;
+    done('claw', 0.55 + 0.45 * k, k < 0.6 ? 'Nhấc tay cao hơn rồi hãy xòe' : ''); if (G.gym) return; for (const o of g.alive()) if (o !== f && o.st !== 'in' && o.p.distanceTo(f.p) < 2.6) { o.knock = 0.7; g.say('VA NHAU!', o.heart(new V()), 'word', -60); hit(o, n * 0.7, { cls: 'big', type: 'smash' }); if (!o.boss) o.stun(0.8); } hit(f, n, { cls: k > 0.8 ? 'crit' : 'big', type: 'smash' }); if (f.st !== 'dead') f.stun(1); g.later(0.7, seats);
+  }
+  const seats = () => { if (!G.gym) for (const f of g.alive()) if (f.st !== 'in') f.home(); };
+  function fallTick(dt) { for (let i = falls.length - 1; i >= 0; i--) { const q = falls[i], f = q.f; q.t += dt; if (f.st === 'dead') { falls.splice(i, 1); continue; } if (G.gym) { f.lv0 -= 13 * dt; f.lift = Math.max(0, f.lift + f.lv0 * dt); f.p.y = f.lift; } f.stunT = Math.max(f.stunT, 0.2); const x = f.p.x + q.v * dt, edge = G.room?.doorX ? 4.9 : 4.9; if (Math.abs(x) > edge && Math.abs(q.v) > 2) { const w = A.set(Math.sign(x) * 5.2, 1.2, f.p.z).clone(); g.smash(w, 2.4, 2, new V(Math.sign(x), 0.4, 0), 1.6); fx.star(f.heart(new V()), '#ff5a43', 1.6); g.say('ĐẬP TƯỜNG!', f.heart(new V()), 'good', -80); hit(f, power('claw') * 0.7, { cls: 'crit', type: 'smash' }); q.v *= -0.25; } f.p.x = f.hx = clamp(x, -edge, edge); q.v *= 1 - dt * 0.8; if (f.lift <= 0.02 || q.t > 1.6) { falls.splice(i, 1); f.lift = f.p.y = 0; crash(q); } } }
+
+  /* ---------- the wind-up key ---------- */
+  const W = { on: false, f: null, k: 0, a: 0, t: 0, n: 0 };
+  function windOn() { const f = near(G.x); if (!f) return reach.reset(); wide(f); Object.assign(W, { on: true, f, k: 0, a: 0, t: 0, n: 0 }); pay('wind'); sound.play('clang', 0.5, 1.9); g.slowmo(0.4, 0.4); g.shout('LÊN DÂY CÓT!', '', 'combo', 0.9); }
+  function windOff() { if (!W.on) return; const { f, k } = W; W.on = false; built.key.visible = false; if (!f || f.st === 'dead') return; const v = f.heart(new V()); if (k < 0.15) { g.say('LỎNG CÓT', v, 'soft'); if (!G.gym) G.cd.wind = 2; return done('wind', 0.2, 'Vặn cổ tay qua lại nhiều hơn'); }
+    sound.play('spring', 0.9); sound.play('swing', 0.9, 0.5); g.shout(k > 0.95 ? 'CĂNG CÓT!' : 'BUNG CÓT!', '', 'rainbow', 1.2); fx.star(v, GOLD, 1.8, 0.35); fx.burst(v, GOLD, 36, 8, { size: 0.07 }); lens.shock(0, 0, 0.8); g.jolt(0.5); done('wind', 0.4 + 0.6 * k, k < 0.9 ? 'Vặn cho đầy vòng rồi hãy xòe' : ''); f.act = null; spins.push({ f, k, t: 0, dur: 0.7 + 1.7 * k, a: f.toy.root.rotation.y, x: f.p.x, z: f.p.z, hit: 0, far: new Map() }); }
+  function windTick(rdt) {
+    if (!W.on) return; const { key, grip, arc } = built ?? build(), f = W.f; W.t += rdt; if (!f || f.st === 'dead') { W.on = false; key.visible = false; return reach.reset(); }
+    const turn = reach.turn, was = W.k; W.k = Math.min(1, W.k + turn / FULL); W.a += turn * 1.15; W.n += turn; if (W.n > 0.5 && was < 1) { W.n %= 0.5; sound.tone('square', 1500 + W.k * 900, 700 + W.k * 500, 0.035, 0.09); sound.play('rim', 0.5, 1.3 + W.k * 0.8); f.squash = Math.max(f.squash, 0.25 + 0.3 * W.k); g.jolt(0.06 + 0.1 * W.k); } if (was < 1 && W.k >= 1) { sound.play('bell', 0.6, 1.4); g.say('ĐẦY CÓT!', f.heart(new V()), 'good', -110); }
+    if (!f.boss) { f.stunT = Math.max(f.stunT, 0.2); f.act = null; } f.heart(A); B.copy(cam.position).sub(A).normalize(); key.position.copy(A).addScaledVector(B, f.span.w * 0.5 + 0.3); key.position.x += Math.sin(W.t * 60) * 0.02 * W.k; key.lookAt(cam.position); key.scale.setScalar(clamp(f.span.h * 0.42, 0.62, 1.7)); grip.rotation.z = -W.a; arc.geometry.setDrawRange(0, Math.round(W.k * 72) * 6); arc.material.color.set(W.k >= 1 ? '#57e06a' : W.k > 0.6 ? '#ff8420' : '#ffd33d'); key.visible = true;
+    if (W.t > 6.5 || (W.k >= 1 && W.t > 1 && (W.full = (W.full ?? 0) + rdt) > 1.6)) { W.full = 0; windOff(); reach.reset(); }
+  }
+  function spinTick(dt) { for (let i = spins.length - 1; i >= 0; i--) { const s = spins[i], f = s.f, u = (s.t += dt) / s.dur, love = f.F.love; if (f.st === 'dead' || u >= 1) { spins.splice(i, 1); if (f.st !== 'dead') { if (!G.gym) f.stun(f.boss ? 1.2 + s.k : 1.8 + s.k); g.say(love ? 'CHÓNG MẶT QUÁ!' : 'CHÓNG MẶT!', f.heart(new V()), 'good', -90); sound.toy('boing'); g.later(0.5, seats); } continue; }
+    const fast = 1 - u * u * 0.75, go = f.boss ? 0 : s.k; s.a += dt * (love ? 9 : 13 + 17 * s.k) * fast; f.toy.root.rotation.y = s.a; f.toy.root.rotation.z = Math.sin(s.a * 0.5) * 0.13 * fast; f.stunT = Math.max(f.stunT, 0.15); f.act = null; f.p.x = f.hx = clamp(s.x + Math.sin(u * Math.PI * (2 + 2 * go)) * 3.4 * go, -4.7, 4.7); f.p.z = f.hz = s.z + Math.sin(u * Math.PI * 3) * 1.1 * go; f.toy.sync();
+    if (Math.random() < 0.7) { const a = Math.random() * 6.28, r = f.span.w * 0.6; if (love) fx.hearts(A.set(f.p.x + Math.cos(a) * r, rnd(1, 4), f.p.z + Math.sin(a) * r), 1, 0.4); else fx.smoke(A.set(f.p.x + Math.cos(a) * r, rnd(0.1, 0.5), f.p.z + Math.sin(a) * r), '#ffffff', 1, 1.6, 0.26, 0.5); }
+    if (G.gym) continue; if ((s.hit += dt) > 0.26) { s.hit = 0; hit(f, power('wind') * (0.35 + 0.9 * s.k) * 0.26 / s.dur * 1.6, { cls: 'big', type: 'smash' }); sound.play('swing', 0.35, 1.3); if (f.st === 'dead') continue; if (!f.boss) g.smash(A.set(f.p.x * 1.15, 0.8, f.p.z), 1.7, 1, new V(Math.sign(f.p.x), 0.4, 0), 1.2); }
+    for (const o of g.alive()) if (o !== f && o.st !== 'in' && !o.hung && o.p.distanceTo(f.p) < 1.7 && s.t - (s.far.get(o) ?? -1) > 0.5) { s.far.set(o, s.t); o.knock = 0.8; o.squash = 1; fx.star(o.heart(new V()), GOLD, 1.2, 0.25); g.say('HÚC!', o.heart(new V()), 'word', -60); sound.play('punch', 0.8, 0.8); g.jolt(0.35); hit(o, power('wind') * (0.35 + 0.65 * s.k), { cls: 'big', type: 'smash' }); if (o.st !== 'dead' && !o.boss) o.stun(0.9); } } }
+
+  /* ---------- the camera ---------- */
+  function snap() { film = 1; pend = 0.05; sound.play('shutter', 1); g.freeze(0.05); } // the paper photo is taken first, clean of any flash
+  function caught() { // everyone in the picture holds still
+    pay('photo'); const l = target(), hot = l.filter((f) => f.act && f.act.k > 0.4 && f.act.k < 1.2); g.flash(0.75); lens.shock(0, 0, 0.6); g.freeze(0.12); if (G.gym) return done('photo', 1); done('photo', hot.length ? 1 : 0.6); g.shout(hot.length ? 'ĐÚNG KHOẢNH KHẮC!' : 'CƯỜI LÊN NÀO!', '', hot.length ? 'rainbow' : 'combo', 1.4); if (hot.length) { sound.jingle([76, 79, 84, 88], 0.05, 0.16); g.job('perfect'); }
+    for (const f of l) { const good = hot.includes(f); f.act = null; f.solid = 4; f.stun(f.boss ? (good ? 2.2 : 1.1) : good ? 3.4 : 2.4); fx.star(f.heart(new V()), '#ffffff', 1, 0.3); if (good) g.poise(f, f.boss ? 24 : 40); hit(f, power('photo') * (good ? 1.5 : 0.7), { cls: good ? 'crit' : 'big' }); }
+  }
+  function develop() { // right after the frame is drawn: keep it as a paper photo
+    if (!film) return; film = 0; const c = $('photoC'), v = $('view'), w = v.width, h = v.height, a = c.width / c.height, sh = Math.min(h * 0.72, (w * 0.72) / a), sw = sh * a; c.getContext('2d').drawImage(v, (w - sw) / 2, (h - sh) * 0.46, sw, sh, 0, 0, c.width, c.height); const e = $('photo'); e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; clearTimeout(e.end); e.end = setTimeout(() => { e.hidden = true; }, 2600);
+  }
+  function photoTick(rdt, framing) { if (pend > 0 && (pend -= rdt) <= 0) caught(); const on = framing && (G.gym ? G.gym.now?.reach === 'photo' : ready('photo')); snapT = on ? snapT + rdt / (g.byCam() ? 0.55 : 0.35) : Math.max(0, snapT - rdt * 4); const e = $('frame'), show = snapT > 0.02; if (e.hidden === show) e.hidden = !show; if (show) e.style.setProperty('--k', Math.min(1, snapT).toFixed(2)); if (snapT >= 1 && on) { snapT = -0.6; snap(); } }
+
+  return {
+    reach, get busy() { return !!(reach.tool || reach.arm > 0.15 || snapT > 0.05); }, get held() { return C.st === 'hold' ? C.f : null; }, get winding() { return W.on; }, get turned() { return W.a; }, get tilt() { return C.v; }, get filming() { return !!film; }, get rise() { return C.st === 'hold' && C.f ? C.f.p.y : C.f?.boss && !C.f.F.far && /aim|drop|bite/.test(C.st) ? 2.6 : 0; }, get framing() { return snapT > 0.02; }, get arm() { return reach.arm; }, get state() { return C.st; }, develop,
+    act(ev) { if (ev === 'on') return reach.tool === 'claw' ? clawOn() : windOn(); if (ev === 'shut') return shut(); if (ev === 'open') return let_(); if (ev === 'off') { clawOff(); windOff(); } },
+    sense(rdt, q) { const ev = reach.tick(rdt, q, ready); if (ev) this.act(ev); },
+    // the keyboard's way in: hold 7 to aim, let go to grab, press again to drop; hold 8 to wind
+    key(k, down) { if (k === 'claw') { if (down) { if (reach.tool === 'claw') { reach.shut = false; let_(); } else if (!reach.tool && ready(k)) { reach.tool = k; reach.shut = false; clawOn(); } else return false; } else if (reach.tool === 'claw' && C.st === 'aim') { reach.shut = true; shut(); } } else if (down) { if (reach.tool || !ready(k)) return false; reach.tool = k; windOn(); } else if (reach.tool === 'wind') { reach.reset(); windOff(); } return true; },
+    crank(r) { reach.turn = r; }, ready,
+    tick(dt, rdt, framing) { photoTick(rdt, framing); clawTick(dt, rdt); windTick(rdt); fallTick(dt); spinTick(dt); },
+    clear() { for (const f of [C.f, W.f, ...falls.map((q) => q.f)]) if (f) f.hung = false; reach.reset(); Object.assign(C, { st: null, f: null, bites: 0 }); W.on = false; W.f = null; falls.length = spins.length = 0; snapT = pend = 0; $('frame').hidden = true; if (built) built.claw.visible = built.key.visible = built.spot.visible = false; },
+  };
+}
