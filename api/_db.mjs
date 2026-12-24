@@ -18,7 +18,7 @@ export function players({ url, authToken, secure = false }) {
     const say = (code, data, ids = mine) => new Response(JSON.stringify(data), { status: code, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(ids && { 'set-cookie': `dochoi=${ids.join('.')}; Max-Age=${ids.length ? 34560000 : 0}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}` }) } });
     try {
       if (req.method !== 'GET' && req.headers.get('origin') && URL.parse(req.headers.get('origin'))?.host !== req.headers.get('host')) throw 403; // another site or another port may not write
-      const asked = [...new Set((/(?:^|;\s*)dochoi=([^;]*)/.exec(req.headers.get('cookie') ?? '')?.[1] ?? '').split('.').filter((q) => ID.test(q)))].slice(0, MAX * 2), rows = asked.length ? await run(`SELECT id, name, at, save FROM players WHERE id IN (${asked.map(() => '?').join()})`, ...asked) : [];
+      const asked = [...new Set((/(?:^|;\s*)dochoi=([^;]*)/.exec(req.headers.get('cookie') ?? '')?.[1] ?? '').split('.').filter((q) => ID.test(q)))].slice(0, MAX * 2), rows = asked.length ? await run(`SELECT id, name, at, save FROM players WHERE id IN (${asked.map(() => '?').join()})`, ...asked) : (await db(), []); // a newcomer too must hear that nothing can be saved
       mine = asked.filter((q) => rows.some((o) => o.id === q)).slice(0, MAX); // the cookie is written again only when the database has answered, so a fault never forgets a player
       const one = (q) => rows.find((o) => o.id === q);
       if (id && !mine.includes(id)) throw 404; // only the players this browser knows
