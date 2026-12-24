@@ -7,7 +7,6 @@ Game vượt hầm ngục đồ chơi, chơi bằng cả người trước camer
 Cần Node 24.
 
 ```bash
-npm install
 npm start          # http://localhost:5180
 npm test
 node serve.mjs --phone   # https trong Wi-Fi nhà, để mở camera trên điện thoại
@@ -18,10 +17,10 @@ Tiến trình lưu ở `data/dochoi.sqlite`.
 ## Deploy lên Vercel
 
 1. Vercel, **Add New > Project**, chọn repo này, bấm **Deploy**. Cấu hình đã có trong `vercel.json`.
-2. Trong project, tab **Storage**, thêm **Turso** và nối vào project. Cần hai biến `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN`.
-3. **Redeploy**. Bảng dữ liệu tự tạo ở lần gọi đầu tiên.
+2. Trong project, tab **Storage**, nối một **Upstash for Redis**. Cần hai biến `KV_REST_API_URL` và `KV_REST_API_TOKEN`.
+3. **Redeploy**.
 
-Chưa có Turso thì game vẫn chơi được, chỉ không lưu tiến trình.
+Chưa nối Storage thì game vẫn chơi được, chỉ không lưu tiến trình.
 
 ## Thư mục
 

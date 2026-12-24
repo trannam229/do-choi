@@ -8,8 +8,5 @@
   "scripts": {
     "start": "node serve.mjs",
     "test": "node test/db.test.mjs && node test/rpg.test.mjs && node test/gesture.test.mjs && node test/workout.test.mjs"
-  },
-  "dependencies": {
-    "@libsql/client": "^0.18.0"
   }
 }

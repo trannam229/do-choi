@@ -1,10 +1,9 @@
 // node serve.mjs          -> http://localhost:5180 (this computer)
 // node serve.mjs --phone  -> https on your Wi-Fi, because phones only allow the camera over https
-import http from 'node:http'; import https from 'node:https'; import { readFile, stat, mkdir, access } from 'node:fs/promises'; import { networkInterfaces, homedir } from 'node:os'; import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { mkdirSync } from 'node:fs'; import { players } from './api/_db.mjs';
+import http from 'node:http'; import https from 'node:https'; import { readFile, stat, mkdir, access } from 'node:fs/promises'; import { networkInterfaces, homedir } from 'node:os'; import { execFileSync } from 'node:child_process'; import path from 'node:path'; import { players } from './api/_db.mjs'; import { disk } from './disk.mjs';
 const root = import.meta.dirname, phone = process.argv.includes('--phone'), port = +process.env.PORT || (phone ? 5444 : 5180);
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
-const file = process.env.DB || path.join(root, 'data', 'dochoi.sqlite'); mkdirSync(path.dirname(file), { recursive: true });
-const api = players({ url: 'file:' + file, secure: phone });
+const api = players(disk(process.env.DB || path.join(root, 'data', 'dochoi.sqlite')), phone);
 const handler = async (req, res) => {
   if (req.url.startsWith('/api/')) { // the same function runs on Vercel, where it is given a Request
     const r = await api(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, ...(!['GET', 'HEAD'].includes(req.method) && { body: req, duplex: 'half' }) })).catch(() => null);
