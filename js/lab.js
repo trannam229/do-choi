@@ -11,7 +11,7 @@ const GROUPS = {
   'Đấm bốc': { straight: ['Đấm thẳng', pic('👊')], hook: ['Đấm vòng', pic('🥊')], upper: ['Móc lên', pic('🆙')] },
   'Ngón tay': Object.fromEntries(Object.entries(SIGNS).map(([k, [n, e]]) => ['s-' + k, [n, pic(e)]])),
   'Điều khiển bằng tay': { claw: ['Cần cẩu', pic('🖐️✊')], wind: ['Vặn dây cót', pic('👌')], photo: ['Khung ảnh', pic('📸')] },
-  'Vẽ bằng ngón trỏ': Object.fromEntries(Object.entries(DRAWS).map(([k, q]) => ['d-' + k, [q.shape, shape(k)]])),
+  'Vẽ trong không khí': Object.fromEntries(Object.entries(DRAWS).map(([k, q]) => ['d-' + k, [q.shape, shape(k)]])),
   'Tư thế phép': Object.fromEntries(Object.entries({ ...SPELLS, ...BEAR, tame: TAME }).map(([k, q]) => ['p-' + k, [q.name, pic('✨')]])),
 };
 export class Lab {

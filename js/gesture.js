@@ -4,13 +4,13 @@ import { clamp } from './pose.js';
 
 // Calibration knobs. Real arms, rooms and webcams differ: tune here.
 export const TUNE = {
-  window: 0.26, gap: 0.16, rest: 3.6,                                     // seconds, seconds, shoulder widths per second
-  slashSpeed: 6, slashLen: 1.05, thrustReach: 0.75, thrustRatio: 1.15, slamDrop: 0.8,
-  punchSpeed: 4.2, straight: 0.7, hook: 0.8, upper: 0.75, punchGap: 0.12, // reach of each punch, in shoulder widths
-  guardIn: 0.75, guardLow: -0.3, guardHigh: 1.2, dodge: 0.3,
+  window: 0.26, gap: 0.16, rest: 2.4,                                     // seconds, seconds, shoulder widths per second
+  slashSpeed: 3.6, slashLen: 0.85, thrustReach: 0.65, thrustRatio: 1.15, slamDrop: 0.8,
+  punchSpeed: 3.4, straight: 0.6, hook: 0.7, upper: 0.65, punchGap: 0.12, // reach of each punch, in shoulder widths
+  guardIn: 0.75, guardLow: -0.3, guardHigh: 1.2, dodge: 0.24,
   cupGap: 0.5, cupTime: 0.55, cupPush: 0.5,                               // both palms together, then pushed out
-  clapFrom: 0.9, clapTo: 0.42, clapTime: 0.22, hop: 0.24, hopSpeed: 1.4, sketch: 0.5, // hands apart, together, seconds; jump height and speed; how alike a drawing must be
-  sealOn: 0.6, sealOff: 0.45, sealTime: 0.85, throwSpeed: 5,
+  clapFrom: 0.9, clapTo: 0.42, clapTime: 0.22, hop: 0.24, hopSpeed: 1.4, sketch: 0.44, // hands apart, together, seconds; jump height and speed; how alike a drawing must be
+  sealOn: 0.6, sealOff: 0.45, sealTime: 0.7, throwSpeed: 5,
 };
 const RAD = Math.PI / 180, DEG = 1 / RAD;
 
@@ -28,13 +28,15 @@ export const axis = (deg) => ['R', 'U', 'L', 'D'][Math.round((((deg % 360) + 360
 export const aim = (deg, mark) => clamp(1 - (Math.min(angDiff(deg, mark), angDiff(deg, mark + 180)) - 8) / 52, 0, 1);
 
 /* ---------- blows ---------- */
-class Hand { constructor() { this.reset(); } reset() { this.hist = []; this.lock = false; this.last = -9; this.cut = null; this.speed = 0; this.p = null; this.e = null; } }
+class Hand { constructor() { this.reset(); } reset() { this.hist = []; this.lock = false; this.last = -9; this.cut = null; this.speed = 0; this.p = null; this.e = null; this.v = { x: 0, y: 0, z: 0 }; this.at = 0; } }
 
 export class Moves {
-  constructor() { this.lefty = false; this.style = 'sword'; this.A = new Hand(); this.B = new Hand(); this.reset(); } // A: sword or rear hand, B: shield or lead hand
+  constructor() { this.lefty = false; this.easy = false; this.style = 'sword'; this.A = new Hand(); this.B = new Hand(); this.reset(); } // A: sword or rear hand, B: shield or lead hand
   reset() { this.A.reset(); this.B.reset(); this.out = []; this.guard = false; this.guardAt = -9; this.dodge = 0; this.dodgeAt = -9; this.duck = false; this.duckAt = -9; this.sip = 0; this.cup = 0; this.cupAt = -9; this.cupZ = 0; this.t = -9; this.ears = this.fold = false; this.earsAt = this.foldAt = -9; this.gapHist = []; this.clapAt = -9; this.hopAt = -9; }
   get main() { return this.A.p ?? { x: 0.6, y: -0.8, z: 0 }; }
   get off() { return this.B.p ?? { x: -0.6, y: -0.8, z: 0 }; }
+  // Where a hand is by now: the picture is a little old when it arrives, so a moving hand is carried on along its way. A resting hand is left alone.
+  ahead(h, t) { const k = clamp((h.speed - 0.8) / 2, 0, 1) * clamp(t - h.at + 0.02, 0, 0.09), p = h.p; return { x: p.x + h.v.x * k, y: p.y + h.v.y * k, z: p.z + h.v.z * k * 0.5 }; }
   get speed() { return Math.max(this.A.speed, this.B.speed); }
   take() { const o = this.out; this.out = []; return o; }
 
@@ -44,7 +46,7 @@ export class Moves {
     const rel = (i) => ({ x: (p[i].x - cx) / W, y: (cy - p[i].y) / W, z: (cz - p[i].z) / W, v: p[i].v });
     const dt = clamp(t - this.t, 1 / 120, 0.3); if (t - this.t > 0.3) { this.A.hist = []; this.B.hist = []; } this.t = t;
     const left = [15, 13], right = [16, 14], [a, b] = this.lefty ? [left, right] : [right, left];
-    for (const [h, [w, e]] of [[this.A, a], [this.B, b]]) { const q = h.p; h.p = rel(w); h.e = rel(e); h.speed = q ? Math.hypot(h.p.x - q.x, h.p.y - q.y) / dt : 0; h.speedZ = q ? (h.p.z - q.z) / dt : 0; }
+    for (const [h, [w, e]] of [[this.A, a], [this.B, b]]) { const q = h.p; h.p = rel(w); h.e = rel(e); h.speed = q ? Math.hypot(h.p.x - q.x, h.p.y - q.y) / dt : 0; h.speedZ = q ? (h.p.z - q.z) / dt : 0; for (const k in h.v) h.v[k] = q && dt < 0.3 ? h.v[k] * 0.35 + ((h.p[k] - q[k]) / dt) * 0.65 : 0; h.at = t; }
 
     // body: lean or step to dodge, squat to duck
     const side = body.steer < -TUNE.dodge ? -1 : body.steer > TUNE.dodge ? 1 : 0; if (side && side !== this.dodge) this.dodgeAt = t; this.dodge = side;
@@ -56,22 +58,22 @@ export class Moves {
     if (g && !this.guard) this.guardAt = t; this.guard = g;
     // both hands over the ears with the elbows out, and arms folded low across the chest: what a scream and a count to three ask for
     const s = this.lefty ? -1 : 1, up = (h, k) => h.p.v > 0.2 && h.p.x * k > 0.12 && h.p.x * k < 0.85 && h.p.y > 0.35 && h.p.y < 1.25 && h.e.x * k > 0.55 && h.e.y > -0.3 && h.speed < 4, low = (h) => h.p.y > -1.15 && h.p.y < -0.05 && Math.abs(h.p.y - h.e.y) < 0.45 && h.p.z < 0.75 && h.speed < 4;
-    for (const [k, on] of [['ears', up(A, s) && up(B, -s)], ['fold', low(A) && low(B) && (A.p.x - B.p.x) * s < 0.1]]) { if (on && !this[k]) this[k + 'At'] = t; this[k] = on; }
-    this.sip = Math.hypot(A.p.x, A.p.y - 0.55) < 0.55 && B.p.y < -0.3 && A.speed < 3 ? this.sip + dt : 0; // sword hand to the mouth, other hand low: drink
+    for (const [k, on] of [['ears', up(A, s) && up(B, -s)], ['fold', low(A) && low(B) && (A.p.x - B.p.x) * s < 0.1]]) { const yes = on && !this.easy; if (yes && !this[k]) this[k + 'At'] = t; this[k] = yes; } // easy: only the big moves count, the rest is not even looked for
+    this.sip = !this.easy && Math.hypot(A.p.x, A.p.y - 0.55) < 0.55 && B.p.y < -0.3 && A.speed < 3 ? this.sip + dt : 0; // sword hand to the mouth, other hand low: drink
 
     // a clap: hands wide apart, then together at chest height, fast. A jump: the shoulders shoot up
     const span = Math.hypot(A.p.x - B.p.x, A.p.y - B.p.y); this.gapHist.push([t, span, A.p.x, B.p.x]); while (t - this.gapHist[0][0] > TUNE.clapTime) this.gapHist.shift();
-    if (span < TUNE.clapTo && t - this.clapAt > 0.7 && Math.min(A.p.y, B.p.y) > -0.25 && Math.max(A.p.y, B.p.y) < 1.1 && this.gapHist.some(([, g, a, b]) => g > TUNE.clapFrom && Math.abs(A.p.x - a) > 0.25 && Math.abs(B.p.x - b) > 0.25)) { this.clapAt = t; this.out.push({ type: 'clap' }); for (const h of [A, B]) { h.lock = true; h.last = t; h.cut = null; h.hist = []; } }
-    if (body.base && (cy - body.base.y) / W < -TUNE.hop && body.vy < -TUNE.hopSpeed && t - this.hopAt > 0.8) { this.hopAt = t; this.out.push({ type: 'stomp' }); }
+    if (!this.easy && span < TUNE.clapTo && t - this.clapAt > 0.7 && Math.min(A.p.y, B.p.y) > -0.25 && Math.max(A.p.y, B.p.y) < 1.1 && this.gapHist.some(([, g, a, b]) => g > TUNE.clapFrom && Math.abs(A.p.x - a) > 0.25 && Math.abs(B.p.x - b) > 0.25)) { this.clapAt = t; this.out.push({ type: 'clap' }); for (const h of [A, B]) { h.lock = true; h.last = t; h.cut = null; h.hist = []; } }
+    if (body.base && (cy - body.base.y) / W < -TUNE.hop && body.vy < -TUNE.hopSpeed && t - this.hopAt > 0.8) { this.hopAt = t; if (!this.easy) this.out.push({ type: 'stomp' }); }
 
     // both palms together at the belly charges the bubble cannon; pushing them out fires it
     const mz = (A.p.z + B.p.z) / 2, my = (A.p.y + B.p.y) / 2, together = Math.hypot(A.p.x - B.p.x, A.p.y - B.p.y);
-    if (!this.fold && together < TUNE.cupGap && my > -0.95 && my < 0.2 && Math.max(A.speed, B.speed) < 3.5 && !(this.cup >= TUNE.cupTime && mz - this.cupZ > TUNE.cupPush * 0.5)) { this.cup += dt; this.cupAt = t; this.cupZ = this.cup < 0.2 ? mz : Math.min(this.cupZ + dt * 0.1, mz); }
+    if (!this.easy && !this.fold && together < TUNE.cupGap && my > -0.95 && my < 0.2 && Math.max(A.speed, B.speed) < 3.5 && !(this.cup >= TUNE.cupTime && mz - this.cupZ > TUNE.cupPush * 0.5)) { this.cup += dt; this.cupAt = t; this.cupZ = this.cup < 0.2 ? mz : Math.min(this.cupZ + dt * 0.1, mz); }
     else if (this.cup >= TUNE.cupTime && t - this.cupAt < 0.45) { if (mz - this.cupZ > TUNE.cupPush && together < 1.1) { this.out.push({ type: 'beam', charge: clamp((this.cup - 0.2) / 1.6, 0.3, 1) }); this.cup = 0; for (const h of [A, B]) { h.lock = true; h.last = t; h.cut = null; h.hist = []; } } }
     else this.cup = 0;
     if (this.cup > 0.3) { for (const h of [A, B]) h.hist = [{ t, p: h.p, e: h.e }]; return; }
 
-    for (const h of [A, B]) h.hist.push({ t, p: h.p, e: h.e });
+    for (const h of [A, B]) if (h.p.v > 0.35) h.hist.push({ t, p: h.p, e: h.e }); else h.hist = [{ t, p: h.p, e: h.e }]; // a hand the camera cannot see is a guess: no blow comes from it
     if (this.style === 'fist') { this.punch(A, B, 'rear', this.lefty ? -1 : 1, t); this.punch(B, A, 'lead', this.lefty ? 1 : -1, t); } else this.blade(A, B, t);
     for (const h of [A, B]) while (h.hist.length > 2 && t - h.hist[0].t > TUNE.window) h.hist.shift();
   }
@@ -150,10 +152,16 @@ function unit(p) { // into a box from -1 to 1; a shape that is only a little lon
 const turn = (p, a) => { const c = Math.cos(a), k = Math.sin(a); return p.map(([x, y]) => [x * c - y * k, x * k + y * c]); };
 const FORMS = Object.entries(SHAPES).flatMap(([id, q]) => { const out = []; for (const flip of q.flip ? [1, -1] : [1]) for (const back of [false, true]) for (const a of q.spin ? Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6) : [-0.26, -0.13, 0, 0.13, 0.26]) { const p = unit(even(turn(q.pts.map(([x, y]) => [x * flip, y]), a))); out.push({ id, closed: q.closed, p: back ? p.reverse() : p }); } return out; });
 // points: any list of [x, y], y up. Returns { id, score } with score 0..1, or null when it is too short to be a shape.
-export function sketch(points) {
+export function sketch(points, only) { // only: the shapes the player has learned
   if (points.length < 6) return null; const soft = points.map((p, i) => { const a = points[i - 1] ?? p, b = points[i + 1] ?? p; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; }), me = unit(even(soft)); let best = { id: null, d: 9 };
-  for (const f of FORMS) for (let s = 0; s < (f.closed ? N - 1 : 1); s++) { let d = 0; for (let i = 0; i < N && d < best.d * N; i++) { const q = f.p[f.closed ? (i + s) % (N - 1) : i]; d += Math.hypot(me[i][0] - q[0], me[i][1] - q[1]); } d /= N; if (d < best.d) best = { id: f.id, d }; }
+  for (const f of FORMS) if (!only || only.includes(f.id)) for (let s = 0; s < (f.closed ? N - 1 : 1); s++) { let d = 0; for (let i = 0; i < N && d < best.d * N; i++) { const q = f.p[f.closed ? (i + s) % (N - 1) : i]; d += Math.hypot(me[i][0] - q[0], me[i][1] - q[1]); } d /= N; if (d < best.d) best = { id: f.id, d }; }
   return { id: best.id, score: clamp(1 - best.d / 0.75, 0, 1) };
+}
+
+// A closed shape is finished the moment the line comes back to where it began: nobody has to stop and wait.
+export function shut(points) {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); let len = 0; for (let i = 1; i < points.length; i++) len += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  const [a, b] = [points[0], points.at(-1)]; return size > 0 && len > size * 2.2 && Math.hypot(a[0] - b[0], a[1] - b[1]) < size * 0.2;
 }
 
 /* ---------- runes drawn in the air for the ultimate; points run from -1 to 1, y up ---------- */

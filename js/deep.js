@@ -125,7 +125,7 @@ export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMont
 const dayNo = (key) => Math.round(Date.UTC(...key.split('-').map((v, i) => +v - (i === 1 ? 1 : 0))) / 864e5);
 const seeded = (key) => { let a = [...key].reduce((s, c) => (Math.imul(s, 31) + c.charCodeAt(0)) | 0, 7); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const JOBS = {
-  kill: ['Dẹp # quái', 25], parry: ['Phản đòn # lần', 6], deflect: ['Gạt đòn # lần', 8], combo: ['Ra # combo', 12], weak: ['Đánh trúng điểm yếu # lần', 25], draw: ['Vẽ # phép', 8], net: ['Lưới Phép bắt # viên đạn', 6], broke: ['Đập vỡ # món đồ', 60], train: ['Tập xong # bài', 2], room: ['Qua # phòng', 10], boss: ['Hạ # trùm', 2], elite: ['Hạ # đầu gấu', 3], perfect: ['Né cực gắt # lần', 5], sign: ['Dùng # chiêu ngón tay', 10],
+  kill: ['Dẹp # quái', 25], parry: ['Phản đòn # lần', 6], deflect: ['Gạt đòn # lần', 8], combo: ['Ra # combo', 12], weak: ['Đánh trúng điểm yếu # lần', 25], draw: ['Vẽ # phép', 8], net: ['Lưới Phép bắt # viên đạn', 6], broke: ['Đập vỡ # món đồ', 60], train: ['Tập xong # bài', 2], room: ['Qua # phòng', 10], boss: ['Hạ # trùm', 2], elite: ['Hạ # đầu gấu', 3], perfect: ['Né cực gắt # lần', 5], sign: ['Dùng # chiêu', 10],
 };
 export const TWISTS = {
   dan: { name: 'Mưa Đạn', tip: 'Quái bắn nhiều hơn, vàng thêm 50%', shots: true, fx: { gold: 0.5 } }, to: { name: 'Khổng Lồ', tip: 'Quái to và trâu hơn, kinh nghiệm thêm 50%', hp: 1.35, size: 1.22, xp: 1.5 }, duong: { name: 'Quá Nhiều Đường', tip: 'Quái ra đòn nhanh, bạn đánh mạnh hơn 25%', rush: 0.75, fx: { atk: 0.25, spell: 0.25 } },

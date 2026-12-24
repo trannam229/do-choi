@@ -7,7 +7,7 @@ import { CARDS } from '../js/deep.js';
 import { person, follow, REST, A, FPS } from './puppet.js';
 
 export function play(id, { lag = 0.12, idle = false, seed = 1, wrong = false } = {}) { // lag: how long the person takes to follow the coach
-  const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), tr = new PoseTracker(), mv = new Moves(), w = work(id, R), body = follow(id, { lag, idle, wrong }); let t = 0, acc = 0;
+  const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), tr = new PoseTracker(), mv = new Moves(), w = work(id, R), body = follow(id, { lag, idle, wrong }); tr.body.fixed = true; let t = 0, acc = 0;
   const see = (j, o) => { tr.update([person(j, o, 0.012)], A, t); mv.feed(tr.body, t); }; for (; t < 1.2; t += 1 / FPS) see(REST, {}); tr.calibrating = false; tr.body.takeJump(); const t0 = t;
   while (!w.over && t - t0 < 70) { // the camera at its own pace, the game at 60 a second
     see(...body(t, w)); const [l, r] = [mv.off, mv.main]; for (acc += 60 / FPS; acc >= 1; acc--) w.tick(1 / 60, sense(tr.body, l, r)); t += 1 / FPS;

@@ -17,7 +17,7 @@ class OneEuro {
 
 // Calibration knobs, in shoulder widths. Real bodies and cameras differ: tune here.
 export const TUNE = {
-  steerShift: 0.85, steerRoll: 1.5, deadzone: 0.07,
+  steerShift: 0.85, steerRoll: 0.5, deadzone: 0.07,
   duckOn: 0.4, duckOff: 0.24, duckFull: 0.8,
   jumpRise: 0.26, jumpSpeed: 1.5, jumpGap: 0.6,
 };
@@ -28,7 +28,7 @@ export class Body {
   reset() {
     this.present = false; this.lastSeen = -1e9; this.lm = null; this.f = null; this.base = null;
     this.steer = 0; this.crouch = 0; this.duck = false; this.pose = null; this.handsUp = false;
-    this.jumpQueued = false; this.lastJump = -1e9; this.prevY = null; this.vy = 0; this.x = 0; this.motion = 0;
+    this.fixed = false; this.jumpQueued = false; this.lastJump = -1e9; this.prevY = null; this.vy = 0; this.x = 0; this.motion = 0;
     this.arms = { L: { a: -0.4, b: 0 }, R: { a: 0.4, b: 0 } };
   }
 
@@ -42,7 +42,7 @@ export class Body {
     this.lastSeen = t; this.present = true;
     const was = fresh ? null : this.lm, p = (this.lm = {});
     for (const i of USED) {
-      const f = (this.f[i] ??= [new OneEuro(), new OneEuro()]);
+      const q = i > 12 && i < 17 ? [3.2, 26] : [1.6, 10], f = (this.f[i] ??= [new OneEuro(...q), new OneEuro(...q)]); // arms answer at once, shoulders and hips stay calm
       p[i] = { x: f[0].next(raw[i].x, dt), y: f[1].next(raw[i].y, dt), z: raw[i].z ?? 0, v: raw[i].visibility ?? 1 };
     }
     const [L, R] = [p[11], p[12]];
@@ -87,7 +87,9 @@ export class Body {
     const calm = !this.handsUp && Math.abs(this.vy) < 0.8;
     const k = (r) => 1 - Math.exp(-r * dt);
     if (calibrating) { if (calm) { const q = k(3); B.x = mix(B.x, sx, q); B.y = mix(B.y, sy, q); B.w = mix(B.w, w, q); } }
-    else if (calm) { B.x = mix(B.x, sx, k(0.03)); B.y = mix(B.y, sy, k(this.duck ? 0.04 : 0.25)); if (!this.duck) B.w = mix(B.w, w, k(0.1)); }
+    else if (calm) { // where you come to rest is the new middle, so a step to the side or towards the camera never counts as dodging or ducking for ever
+      const still = Math.abs(sx - (this.restX ??= sx)) < 0.12 * B.w; if (!still) { this.restX = sx; this.restT = t; } const settled = t - (this.restT ?? t) > 1.2;
+      B.x = mix(B.x, sx, k(settled && !this.fixed ? 2 : 0.03)); B.y = mix(B.y, sy, k(this.duck ? 0.2 : 0.25)); if (!this.duck) B.w = mix(B.w, w, k(w > B.w ? 0.5 : 0.1)); }
   }
 }
 

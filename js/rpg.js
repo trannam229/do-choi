@@ -398,6 +398,6 @@ export function checkRun(q, day) {
   const pick = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(ok));
   return { cls: q.cls, i: q.i, n: q.n, col: q.col, seed: q.seed, been: q.been, hp: q.hp, mana: q.mana, day: q.day, cards: pick(q.cards, ([id, n]) => Object.hasOwn(CARDS, id) && int(n, 1, 99)), tally: pick(q.tally, ([, v]) => Number.isFinite(v)), loot: Array.isArray(q.loot) ? q.loot.filter((id) => Object.hasOwn(ITEMS, id)) : [] };
 }
-export function load(raw) { // { cur, heroes: one per class, book: toys beaten, day: today's jobs, run: where you left off, mute }
-  const day = today(okDay(raw?.day)); return { run: checkRun(raw?.run, day.key), mute: !!raw?.mute, cur: Object.hasOwn(CLASSES, raw?.cur ?? '') ? raw.cur : 'long', heroes: Object.fromEntries(Object.keys(CLASSES).map((c) => [c, check(raw?.heroes?.[c], c)])), book: Object.fromEntries(Object.keys(FOES).filter((id) => Number.isFinite(raw?.book?.[id])).map((id) => [id, clamp(Math.floor(raw.book[id]), 0, 1e6)])), day };
+export function load(raw) { // { cur, heroes: one per class, book: toys beaten, day: today's jobs, run: where you left off, mute, full: every hand trick in front of the camera, not only the five big moves }
+  const day = today(okDay(raw?.day)); return { run: checkRun(raw?.run, day.key), mute: !!raw?.mute, full: !!raw?.full, cur: Object.hasOwn(CLASSES, raw?.cur ?? '') ? raw.cur : 'long', heroes: Object.fromEntries(Object.keys(CLASSES).map((c) => [c, check(raw?.heroes?.[c], c)])), book: Object.fromEntries(Object.keys(FOES).filter((id) => Number.isFinite(raw?.book?.[id])).map((id) => [id, clamp(Math.floor(raw.book[id]), 0, 1e6)])), day };
 }
